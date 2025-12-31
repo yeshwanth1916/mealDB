@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Meal Finder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="bg-overlay">
+        <div class="container">
+            <header class="hero fade-in">   
+                <div class="logo-container">
+                    <div class="logo-icon">🍲</div>
+                    <div class="logo-text">Meal<span style="color: var(--primary);">Master</span></div>
+                </div>
+                <h1>Find Your Next Meal</h1>
+                <p>Search for recipes from any corner of the world.</p>
+            </header>
+
+            <section class="search-section slide-down">
+                <form action="/" method="POST" class="search-form">
+                    <input type="text" name="meal_name" placeholder="Enter a meal name (e.g., Pasta, Curry)..." value="{{ search_term }}">
+                    <button type="submit">Search</button>
+                </form>
+                {% if error %}
+                    <div style="text-align: center;">
+                        <div class="error pop">{{ error }}</div>
+                        <div style="margin-top: 1.5rem;" class="fade-in">
+                            <p style="margin-bottom: 0.5rem; color: #666;">Not in our database? Try these:</p>
+                            <a href="https://www.youtube.com/results?search_query={{ search_term }} recipe" target="_blank" class="external-btn youtube">Search YouTube</a>
+                            <a href="https://www.google.com/search?q={{ search_term }} recipe" target="_blank" class="external-btn google">Search Google</a>
+                        </div>
+                    </div>
+                {% endif %}
+            </section>
+
+            {% if meal %}
+                <div class="result-card fade-in">
+                    <div class="result-left">
+                        <span class="badge">{{ meal.strCategory }}</span>
+                        <h2>{{ meal.strMeal }}</h2>
+                        <div class="meta">
+                            Origin: <span style="color: var(--primary);">{{ meal.strArea }}</span>
+                        </div>
+
+                        <h3>Ingredients ({{ ingredient_count }})</h3>
+                        <ul class="ingredients-list" style="margin-bottom: 2rem;">
+                            {% for i in range(1, 21) %}
+                                {% set ingredient = meal['strIngredient' ~ i] %}
+                                {% set measure = meal['strMeasure' ~ i] %}
+                                {% if ingredient and ingredient.strip() %}
+                                    <li>
+                                        <strong>{{ ingredient }}</strong>
+                                        {% if measure %} - {{ measure }}{% endif %}
+                                    </li>
+                                {% endif %}
+                            {% endfor %}
+                        </ul>
+
+                        <h3>Preparation Methods</h3>
+                        <div class="instructions">
+                            {{ meal.strInstructions }}
+                        </div>
+
+                        <div class="caution-box">
+                            <strong>⚠️ Caution:</strong>
+                            <p>Please check for any personal allergies before preparation. Ensure all raw ingredients (like meat, poultry, or eggs) are cooked to a safe temperature.</p>
+                            {% if meal.strTags %}
+                                <p style="margin-top: 0.5rem; font-size: 0.9rem; color: #666;">Tags: {{ meal.strTags }}</p>
+                            {% endif %}
+                        </div>
+
+                        {% if meal.strYoutube %}
+                            <div style="margin-top: 2rem;">
+                                <a href="{{ meal.strYoutube }}" target="_blank" style="
+                                    display: inline-block;
+                                    padding: 0.8rem 1.5rem;
+                                    background: #ff0000;
+                                    color: white;
+                                    text-decoration: none;
+                                    border-radius: 50px;
+                                    font-weight: bold;">
+                                    Watch on YouTube
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="result-right">
+                        <img src="{{ meal.strMealThumb }}" alt="{{ meal.strMeal }}">
+                    </div>
+                </div>
+            {% endif %}
+
+            <section class="gallery fade-in">
+                {% if search_term and not error %}
+                    <h2>Search Results</h2>
+                    <p class="gallery-subtitle">Found {{ all_meals|length }} recipes</p>
+                {% else %}
+                    <h2>Explore Recipes</h2>
+                    <p class="gallery-subtitle">Curated selection from around the globe</p>
+                {% endif %}
+
+                <div class="meal-grid">
+                    {% for item in all_meals %}
+                    <a href="{{ url_for('meal_detail', meal_id=item.idMeal) }}" class="meal-card-link">
+                        <div class="meal-card hover-float">
+                            <img src="{{ item.strMealThumb }}" alt="{{ item.strMeal }}" loading="lazy">
+                            <div class="meal-card-body">
+                                <h3>{{ item.strMeal }}</h3>
+                                <p>
+                                    <span style="color: var(--primary);">{{ item.strArea }}</span> | {{ item.strCategory }}
+                                    {% if item.ingredient_count %}
+                                    <br><span style="font-size: 0.85rem; color: #666;">{{ item.ingredient_count }} Ingredients</span>
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </a>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <footer>
+                <p>Designed with <span>&hearts;</span> for Foodies</p>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        // Simple script to prevent form resubmission on refresh
+        if ( window.history.replaceState ) {
+            window.history.replaceState( null, null, window.location.href );
+        }
+    </script>
+</body>
+</html>

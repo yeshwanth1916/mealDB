@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ meal.strMeal }} - Details</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="bg-overlay">
+        <div class="container">
+            <div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
+                <a href="/" style="text-decoration: none; color: var(--dark); font-weight: bold; font-size: 1.1rem;">&larr; Back to Search</a>
+                <div class="logo-container" style="margin-bottom: 0; transform: scale(0.8);">
+                    <div class="logo-icon">🍲</div>
+                    <div class="logo-text">Meal<span style="color: var(--primary);">Master</span></div>
+                </div>
+            </div>
+
+            {% if error %}
+                <div class="error">{{ error }}</div>
+            {% elif meal %}
+                <div class="result-card fade-in">
+                    <div class="result-left">
+                        <span class="badge">{{ meal.strCategory }}</span>
+                        <h2>{{ meal.strMeal }}</h2>
+                        <div class="meta">
+                            Origin: <span style="color: var(--primary);">{{ meal.strArea }}</span>
+                        </div>
+
+                        <h3>Ingredients ({{ ingredient_count }})</h3>
+                        <ul class="ingredients-list" style="margin-bottom: 2rem;">
+                            {% for i in range(1, 21) %}
+                                {% set ingredient = meal['strIngredient' ~ i] %}
+                                {% set measure = meal['strMeasure' ~ i] %}
+                                {% if ingredient and ingredient.strip() %}
+                                    <li>
+                                        <strong>{{ ingredient }}</strong>
+                                        {% if measure %} - {{ measure }}{% endif %}
+                                    </li>
+                                {% endif %}
+                            {% endfor %}
+                        </ul>
+
+                        <h3>Preparation Methods</h3>
+                        <div class="instructions">
+                            {{ meal.strInstructions }}
+                        </div>
+
+                        <div class="caution-box">
+                            <strong>⚠️ Caution:</strong>
+                            <p>Please check for any personal allergies before preparation. Ensure all raw ingredients (like meat, poultry, or eggs) are cooked to a safe temperature.</p>
+                            {% if meal.strTags %}
+                                <p style="margin-top: 0.5rem; font-size: 0.9rem; color: #666;">Tags: {{ meal.strTags }}</p>
+                            {% endif %}
+                        </div>
+
+                        {% if meal.strYoutube %}
+                            <div style="margin-top: 2rem;">
+                                <a href="{{ meal.strYoutube }}" target="_blank" style="
+                                    display: inline-block;
+                                    padding: 0.8rem 1.5rem;
+                                    background: #ff0000;
+                                    color: white;
+                                    text-decoration: none;
+                                    border-radius: 50px;
+                                    font-weight: bold;">
+                                    Watch on YouTube
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="result-right">
+                        <img src="{{ meal.strMealThumb }}" alt="{{ meal.strMeal }}">
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>
