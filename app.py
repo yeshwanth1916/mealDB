@@ -39,7 +39,7 @@ def normalize_dummy_meal(dummy_meal):
     for i, ing in enumerate(ingredients):
         if i >= 20: break
         meal[f'strIngredient{i+1}'] = ing
-        meal[f'strMeasure{i+1}'] = "" # Measure is often included in the ingredient string
+        meal[f'strMeasure{i+1}'] = ""
     return meal
 
 @app.route("/", methods=["GET", "POST"])
@@ -50,30 +50,39 @@ def index():
     search_term = ""
     all_meals = []
 
-    # 1. Handle the Gallery (Explore Recipes)
-    # We fetch a random selection or a specific category to populate the grid.
-    # Searching for a random letter to vary the gallery results.
+    
     try:
-        search_letter = random.choice(string.ascii_lowercase)
-        gallery_response = requests.get(f"{API_BASE_URL}/search.php?s={search_letter}")
+        gallery_response = requests.get(f"{API_BASE_URL}/filter.php?a=Indian")
         if gallery_response.status_code == 200:
             data = gallery_response.json()
             if data.get('meals'):
-                all_meals = data['meals']
-                # Calculate ingredient count for gallery items
-                for m in all_meals:
-                    m['ingredient_count'] = get_ingredient_count(m)
+                # 
+                indian_meals = data['meals'][:10]
+                for meal_item in indian_meals:
+                    # Fetch full details for each meal
+                    detail_response = requests.get(f"{API_BASE_URL}/lookup.php?i={meal_item['idMeal']}")
+                    if detail_response.status_code == 200:
+                        detail_data = detail_response.json()
+                        if detail_data.get('meals'):
+                            full_meal = detail_data['meals'][0]
+                            full_meal['ingredient_count'] = get_ingredient_count(full_meal)
+                            all_meals.append(full_meal)
     except Exception as e:
         print(f"Gallery fetch error: {e}")
 
-    # 2. Handle the Search (Least Ingredient Finder)
+    # 2. Handle the Search (Least Ingredient Finder) for both POST and GET with meal_name
+    search_triggered = False
     if request.method == "POST":
         if request.is_json:
             search_term = request.get_json().get("meal_name", "").strip()
         else:
             search_term = request.form.get("meal_name", "").strip()
-        
-        if search_term:
+        search_triggered = True
+    elif request.method == "GET" and request.args.get('meal_name'):
+        search_term = request.args.get('meal_name').strip()
+        search_triggered = True
+    
+    if search_triggered and search_term:
             found_meals = []
             
             # 1. Search TheMealDB
@@ -110,11 +119,11 @@ def index():
                 all_meals = found_meals
             else:
                 error = f"No recipes found for '{search_term}'."
-        else:
-            error = "Please enter a meal name to search."
+    else:
+        error = "Please enter a meal name to search."
 
         # Return JSON if request is JSON, or if the request comes from Postman (User-Agent check)
-        if request.is_json or 'PostmanRuntime' in request.headers.get('User-Agent', ''):
+        if search_triggered and (request.is_json or 'PostmanRuntime' in request.headers.get('User-Agent', '')):
             if error:
                 return jsonify({"status": "error", "message": error}), 400
             return jsonify({
