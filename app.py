@@ -2,6 +2,10 @@ from flask import Flask, render_template, request, url_for, jsonify
 import requests
 import random
 import string
+import os
+
+# Disable Flask colored terminal output
+os.environ['FLASK_COLOR'] = '0'
 
 app = Flask(__name__)
 
@@ -51,15 +55,15 @@ def index():
     all_meals = []
 
     
+    # We fetch a random selection or a specific category to populate the grid.
+    # Searching for a random letter to vary the gallery results.
     try:
         gallery_response = requests.get(f"{API_BASE_URL}/filter.php?a=Indian")
         if gallery_response.status_code == 200:
             data = gallery_response.json()
             if data.get('meals'):
-                # 
                 indian_meals = data['meals'][:10]
                 for meal_item in indian_meals:
-                    # Fetch full details for each meal
                     detail_response = requests.get(f"{API_BASE_URL}/lookup.php?i={meal_item['idMeal']}")
                     if detail_response.status_code == 200:
                         detail_data = detail_response.json()
@@ -70,7 +74,7 @@ def index():
     except Exception as e:
         print(f"Gallery fetch error: {e}")
 
-    # 2. Handle the Search (Least Ingredient Finder) for both POST and GET with meal_name
+    # Handle search for meals with least ingredients
     search_triggered = False
     if request.method == "POST":
         if request.is_json:
@@ -81,57 +85,57 @@ def index():
     elif request.method == "GET" and request.args.get('meal_name'):
         search_term = request.args.get('meal_name').strip()
         search_triggered = True
-    
+
     if search_triggered and search_term:
-            found_meals = []
-            
-            # 1. Search TheMealDB
-            try:
-                response = requests.get(f"{API_BASE_URL}/search.php?s={search_term}")
-                if response.status_code == 200:
-                    data = response.json()
-                    if data.get("meals"):
-                        found_meals.extend(data['meals'])
-            except Exception:
-                pass
+        found_meals = []
 
-            # 2. Search DummyJSON (Secondary Source)
-            try:
-                response = requests.get(f"{DUMMY_API_BASE_URL}/search?q={search_term}")
-                if response.status_code == 200:
-                    data = response.json()
-                    if data.get('recipes'):
-                        for r in data['recipes']:
-                            found_meals.append(normalize_dummy_meal(r))
-            except Exception:
-                pass
+        # Search TheMealDB
+        try:
+            response = requests.get(f"{API_BASE_URL}/search.php?s={search_term}")
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("meals"):
+                    found_meals.extend(data['meals'])
+        except Exception:
+            pass
 
-            if found_meals:
-                # Calculate ingredient count for all meals
-                for m in found_meals:
-                    m['ingredient_count'] = get_ingredient_count(m)
-                
-                # Sort meals by ingredient count (ascending)
-                found_meals.sort(key=lambda x: x['ingredient_count'])
-                
-                meal = found_meals[0]
-                ingredient_count = meal['ingredient_count']
-                all_meals = found_meals
-            else:
-                error = f"No recipes found for '{search_term}'."
+        # Search DummyJSON as secondary source
+        try:
+            response = requests.get(f"{DUMMY_API_BASE_URL}/search?q={search_term}")
+            if response.status_code == 200:
+                data = response.json()
+                if data.get('recipes'):
+                    for r in data['recipes']:
+                        found_meals.append(normalize_dummy_meal(r))
+        except Exception:
+            pass
+
+        if found_meals:
+            # Calculate ingredient count for all meals
+            for m in found_meals:
+                m['ingredient_count'] = get_ingredient_count(m)
+
+            # Sort meals by ingredient count (ascending)
+            found_meals.sort(key=lambda x: x['ingredient_count'])
+
+            meal = found_meals[0]
+            ingredient_count = meal['ingredient_count']
+            all_meals = found_meals
+        else:
+            error = f"No recipes found for '{search_term}'."
     else:
         error = "Please enter a meal name to search."
 
-        # Return JSON if request is JSON, or if the request comes from Postman (User-Agent check)
-        if search_triggered and (request.is_json or 'PostmanRuntime' in request.headers.get('User-Agent', '')):
-            if error:
-                return jsonify({"status": "error", "message": error}), 400
-            return jsonify({
-                "status": "success",
-                "meal": meal,
-                "ingredient_count": ingredient_count,
-                "all_meals": all_meals
-            })
+    # Return JSON for API requests or Postman
+    if search_triggered and (request.is_json or 'PostmanRuntime' in request.headers.get('User-Agent', '')):
+        if error:
+            return jsonify({"status": "error", "message": error}), 400
+        return jsonify({
+            "status": "success",
+            "meal": meal,
+            "ingredient_count": ingredient_count,
+            "all_meals": all_meals
+        })
 
     return render_template(
         "index.html",
